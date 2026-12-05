@@ -4,9 +4,13 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
+    // XML writer dependency (pure Zig, writes to std.Io.Writer).
+    const xml_mod = b.dependency("xml", .{}).module("xml");
+
     // Core library module (target-agnostic so it can be reused for wasm).
     const mod = b.addModule("zigferd", .{
         .root_source_file = b.path("src/root.zig"),
+        .imports = &.{.{ .name = "xml", .module = xml_mod }},
     });
 
     // --- Native CLI (for local testing) ---
@@ -54,6 +58,7 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("src/root.zig"),
             .target = target,
             .optimize = optimize,
+            .imports = &.{.{ .name = "xml", .module = xml_mod }},
         }),
     });
     b.step("test", "Run tests").dependOn(&b.addRunArtifact(mod_tests).step);

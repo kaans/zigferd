@@ -1,5 +1,6 @@
 .zig-cache/
 zig-out/
+zig-pkg/
 result
 
 # Build artifact emitted next to the website by `zig build`

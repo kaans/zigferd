@@ -19,14 +19,27 @@ JSON invoice ──► model (parse + VAT/totals) ──► factur-x.xml (CII, B
 
 - `src/model.zig` — invoice data model, JSON parsing, VAT grouping and totals
   (all amounts in integer cents to avoid float rounding surprises).
-- `src/xml.zig` — Cross Industry Invoice (CII) XML at the Factur-X BASIC profile.
-- `src/pdf.zig` — minimal PDF writer: renders the invoice page and embeds the
-  XML (`/AFRelationship /Alternative`) plus XMP metadata with the Factur-X
-  extension schema and a PDF/A-3 identifier.
+- `src/xml.zig` — Cross Industry Invoice (CII) XML at the Factur-X BASIC
+  profile, built with the [`zig-xml`](https://github.com/ianprime0509/zig-xml)
+  streaming writer (auto-escaping, open-element tracking).
+- `src/pdf_builder.zig` — a small PDF object model (typed dict/array/name/
+  stream/ref values) with automatic object numbering, stream `/Length`, xref
+  table and trailer. No hand-tracked byte offsets.
+- `src/pdf.zig` — assembles the ZUGFeRD PDF via the builder: renders the
+  invoice page and embeds the XML (`/AFRelationship /Alternative`) plus XMP
+  metadata with the Factur-X extension schema and a PDF/A-3 identifier.
 - `src/wasm.zig` — WebAssembly exports for the website.
 - `src/main.zig` — native CLI for local testing.
 - `web/index.html` — the website (form, live totals, in-browser preview,
   download).
+
+## Dependencies
+
+- [`zig-xml`](https://github.com/ianprime0509/zig-xml) (0BSD) — pure-Zig XML
+  reader/writer, pinned in `build.zig.zon`. `zig build` fetches it
+  automatically. The PDF side has no external dependency (no mature Zig PDF
+  library supports PDF/A-3 embedded files for `wasm32-freestanding`), so the
+  object-model builder in `src/pdf_builder.zig` is used instead.
 
 ## Build
 

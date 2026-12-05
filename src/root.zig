@@ -8,6 +8,7 @@ const Allocator = std.mem.Allocator;
 pub const model = @import("model.zig");
 pub const xml = @import("xml.zig");
 pub const pdf = @import("pdf.zig");
+pub const pdf_builder = @import("pdf_builder.zig");
 
 pub const Invoice = model.Invoice;
 pub const Error = model.ParseError;
@@ -35,6 +36,7 @@ test {
     _ = model;
     _ = xml;
     _ = pdf;
+    _ = pdf_builder;
 }
 
 test "generate produces a PDF" {
