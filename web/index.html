@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>zigferd — ZUGFeRD / Factur-X invoice generator</title>
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --border:#d9dde3; --accent:#2a6; --accent-d:#185; --text:#222; --muted:#667; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { background:#1b2430; color:#fff; padding:18px 24px; }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:4px 0 0; color:#9fb; font-size:13px; }
+  main { display:grid; grid-template-columns: 1fr 1fr; gap:20px; padding:24px; max-width:1400px; margin:0 auto; }
+  @media (max-width: 1000px){ main { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:18px; margin-bottom:18px; }
+  .card h2 { margin:0 0 14px; font-size:15px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  label { display:block; font-size:12px; color:var(--muted); margin-bottom:10px; }
+  label span { display:block; margin-bottom:3px; }
+  input, select, textarea { width:100%; padding:7px 9px; border:1px solid var(--border); border-radius:5px; font:inherit; background:#fff; }
+  textarea { resize:vertical; min-height:52px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 14px; }
+  .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:0 14px; }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-size:11px; color:var(--muted); font-weight:600; padding:4px; }
+  td { padding:3px 4px; }
+  td input { padding:5px 6px; }
+  .items td:nth-child(1){ width:40%; }
+  button { font:inherit; cursor:pointer; border-radius:5px; border:1px solid var(--border); background:#fff; padding:7px 12px; }
+  button.primary { background:var(--accent); border-color:var(--accent-d); color:#fff; font-weight:600; }
+  button.primary:hover { background:var(--accent-d); }
+  button.sm { padding:3px 8px; font-size:12px; }
+  .rowbtns { margin-top:8px; display:flex; gap:8px; }
+  .totals { margin-top:12px; font-size:13px; }
+  .totals div { display:flex; justify-content:space-between; padding:3px 0; }
+  .totals .grand { font-weight:700; border-top:1px solid var(--border); margin-top:4px; padding-top:6px; font-size:15px; }
+  .actions { display:flex; gap:10px; align-items:center; margin-top:4px; }
+  #status { font-size:13px; }
+  #status.err { color:#c22; }
+  #status.ok { color:var(--accent-d); }
+  iframe { width:100%; height:820px; border:1px solid var(--border); border-radius:8px; background:#fff; }
+  .preview-empty { color:var(--muted); text-align:center; padding:60px 20px; border:1px dashed var(--border); border-radius:8px; }
+  .hint { font-size:12px; color:var(--muted); margin-top:-6px; margin-bottom:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>zigferd</h1>
+  <p>ZUGFeRD / Factur-X (BASIC profile) e-invoice generator — Zig → WebAssembly</p>
+</header>
+
+<main>
+  <!-- ================= Input form ================= -->
+  <form id="form" autocomplete="off">
+    <div class="card">
+      <h2>Invoice</h2>
+      <div class="grid2">
+        <label><span>Invoice number *</span><input name="invoiceNumber" value="RE-2024-001" required></label>
+        <label><span>Currency</span><input name="currency" value="EUR"></label>
+        <label><span>Issue date *</span><input type="date" name="issueDate" value="2024-06-01" required></label>
+        <label><span>Due date</span><input type="date" name="dueDate" value="2024-06-30"></label>
+        <label><span>Buyer reference</span><input name="buyerReference" value="PO-42"></label>
+      </div>
+      <label><span>Note</span><textarea name="note">Zahlbar innerhalb von 30 Tagen ohne Abzug.</textarea></label>
+    </div>
+
+    <div class="card">
+      <h2>Seller</h2>
+      <label><span>Name *</span><input name="seller.name" value="Muster GmbH" required></label>
+      <label><span>Street</span><input name="seller.street" value="Musterstraße 1"></label>
+      <div class="grid3">
+        <label><span>ZIP</span><input name="seller.zip" value="12345"></label>
+        <label><span>City</span><input name="seller.city" value="Berlin"></label>
+        <label><span>Country</span><input name="seller.country" value="DE"></label>
+      </div>
+      <div class="grid2">
+        <label><span>VAT ID</span><input name="seller.vatId" value="DE123456789"></label>
+        <label><span>Email</span><input name="seller.email" value="rechnung@muster.de"></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Buyer</h2>
+      <label><span>Name *</span><input name="buyer.name" value="Kunde AG" required></label>
+      <label><span>Street</span><input name="buyer.street" value="Kundenweg 2"></label>
+      <div class="grid3">
+        <label><span>ZIP</span><input name="buyer.zip" value="54321"></label>
+        <label><span>City</span><input name="buyer.city" value="Köln"></label>
+        <label><span>Country</span><input name="buyer.country" value="DE"></label>
+      </div>
+      <div class="grid2">
+        <label><span>VAT ID</span><input name="buyer.vatId" value=""></label>
+        <label><span>Email</span><input name="buyer.email" value=""></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Line items</h2>
+      <p class="hint">Unit: UN/ECE Rec 20 code (C62 = piece, HUR = hour, DAY = day, KGM = kg, MTR = metre).</p>
+      <table class="items">
+        <thead>
+          <tr><th>Description</th><th>Qty</th><th>Unit</th><th>Unit price</th><th>VAT %</th><th></th></tr>
+        </thead>
+        <tbody id="items"></tbody>
+      </table>
+      <div class="rowbtns"><button type="button" class="sm" id="addItem">+ Add line</button></div>
+
+      <div class="totals" id="totals"></div>
+    </div>
+
+    <div class="card">
+      <div class="actions">
+        <button type="submit" class="primary">Generate ZUGFeRD PDF</button>
+        <button type="button" id="download">Download</button>
+        <span id="status"></span>
+      </div>
+    </div>
+  </form>
+
+  <!-- ================= Preview ================= -->
+  <div>
+    <div class="card" style="margin-bottom:12px;">
+      <h2>Preview</h2>
+      <div id="previewWrap"><div class="preview-empty">Fill in the form and click “Generate ZUGFeRD PDF”.</div></div>
+    </div>
+  </div>
+</main>
+
+<script type="module">
+// ---------------- WASM loading ----------------
+let wasm = null;
+async function loadWasm() {
+  try {
+    const resp = await fetch("zigferd.wasm");
+    const src = await WebAssembly.instantiate(await resp.arrayBuffer(), {});
+    wasm = src.instance.exports;
+  } catch (e) {
+    setStatus("Failed to load zigferd.wasm — serve this folder over HTTP (e.g. python3 -m http.server).", true);
+    throw e;
+  }
+}
+const u8 = () => new Uint8Array(wasm.memory.buffer);
+
+// Call the wasm generator. Returns a Uint8Array (PDF) or throws with the error name.
+function generatePdf(jsonStr) {
+  const input = new TextEncoder().encode(jsonStr);
+  const ptr = wasm.alloc(input.length);
+  if (ptr === 0) throw new Error("out of memory");
+  u8().set(input, ptr);
+  const len = wasm.generate(ptr, input.length);
+  if (len === 0) {
+    const ep = wasm.errorPtr(), el = wasm.errorLen();
+    const msg = new TextDecoder().decode(u8().slice(ep, ep + el));
+    wasm.dealloc(ptr, input.length);
+    throw new Error(msg);
+  }
+  const op = wasm.outputPtr();
+  const pdf = u8().slice(op, op + len); // copy out before any further calls
+  wasm.dealloc(ptr, input.length);
+  return pdf;
+}
+
+// ---------------- Line items ----------------
+const itemsBody = document.getElementById("items");
+function addItem(d = "", q = "", u = "C62", p = "", t = "19") {
+  const tr = document.createElement("tr");
+  tr.innerHTML =
+    `<td><input class="d" value="${esc(d)}"></td>` +
+    `<td><input class="q" type="number" step="any" value="${q}"></td>` +
+    `<td><input class="u" value="${esc(u)}"></td>` +
+    `<td><input class="p" type="number" step="any" value="${p}"></td>` +
+    `<td><input class="t" type="number" step="any" value="${t}"></td>` +
+    `<td><button type="button" class="sm del">✕</button></td>`;
+  tr.querySelector(".del").onclick = () => { tr.remove(); recalc(); };
+  tr.querySelectorAll("input").forEach(i => i.addEventListener("input", recalc));
+  itemsBody.appendChild(tr);
+}
+function esc(s){ return String(s).replace(/"/g,"&quot;").replace(/</g,"&lt;"); }
+
+// Seed sample line items
+addItem("Beratung (Stunden)", "10", "HUR", "100", "19");
+addItem("Software-Lizenz", "1", "C62", "500", "19");
+addItem("Versand", "1", "C62", "15.50", "7");
+
+document.getElementById("addItem").onclick = () => addItem();
+
+// ---------------- Build JSON from the form ----------------
+function num(v){ const n = parseFloat(v); return isFinite(n) ? n : 0; }
+function collect() {
+  const f = document.getElementById("form");
+  const g = n => f.elements[n]?.value.trim() ?? "";
+  const party = pfx => ({
+    name: g(pfx+".name"), street: g(pfx+".street"), zip: g(pfx+".zip"),
+    city: g(pfx+".city"), country: g(pfx+".country"),
+    vatId: g(pfx+".vatId"), email: g(pfx+".email"),
+  });
+  const items = [...itemsBody.querySelectorAll("tr")].map(tr => ({
+    description: tr.querySelector(".d").value,
+    quantity: num(tr.querySelector(".q").value),
+    unit: tr.querySelector(".u").value.trim() || "C62",
+    unitPrice: num(tr.querySelector(".p").value),
+    taxRate: num(tr.querySelector(".t").value),
+  }));
+  return {
+    invoiceNumber: g("invoiceNumber"), issueDate: g("issueDate"), dueDate: g("dueDate"),
+    currency: g("currency") || "EUR", buyerReference: g("buyerReference"), note: g("note"),
+    seller: party("seller"), buyer: party("buyer"), items,
+  };
+}
+
+// ---------------- Live totals (display only) ----------------
+function recalc() {
+  const inv = collect();
+  const groups = new Map();
+  let net = 0;
+  for (const it of inv.items) {
+    const c = Math.round(it.quantity * it.unitPrice * 100);
+    net += c;
+    const key = Math.round(it.taxRate * 100);
+    groups.set(key, (groups.get(key) || 0) + c);
+  }
+  let tax = 0;
+  for (const [bp, basis] of groups) tax += Math.round((basis * bp) / 10000);
+  const cur = inv.currency || "EUR";
+  const m = c => (c/100).toFixed(2) + " " + cur;
+  document.getElementById("totals").innerHTML =
+    `<div><span>Net total</span><span>${m(net)}</span></div>` +
+    `<div><span>VAT total</span><span>${m(tax)}</span></div>` +
+    `<div class="grand"><span>Grand total</span><span>${m(net+tax)}</span></div>`;
+}
+
+// ---------------- Actions ----------------
+let lastPdfUrl = null, lastPdfName = "invoice.pdf";
+function setStatus(msg, err=false){ const s=document.getElementById("status"); s.textContent=msg; s.className=err?"err":"ok"; }
+
+function run() {
+  const inv = collect();
+  if (!inv.invoiceNumber) return setStatus("Invoice number is required.", true);
+  if (!inv.issueDate) return setStatus("Issue date is required.", true);
+  let pdf;
+  try {
+    pdf = generatePdf(JSON.stringify(inv));
+  } catch (e) {
+    return setStatus("Error: " + e.message, true);
+  }
+  if (lastPdfUrl) URL.revokeObjectURL(lastPdfUrl);
+  const blob = new Blob([pdf], { type: "application/pdf" });
+  lastPdfUrl = URL.createObjectURL(blob);
+  lastPdfName = (inv.invoiceNumber || "invoice").replace(/[^\w.-]+/g, "_") + ".pdf";
+  document.getElementById("previewWrap").innerHTML =
+    `<iframe src="${lastPdfUrl}" title="PDF preview"></iframe>`;
+  setStatus(`Generated ${pdf.length} bytes with embedded factur-x.xml.`);
+}
+
+document.getElementById("form").addEventListener("submit", e => { e.preventDefault(); run(); });
+document.getElementById("download").onclick = () => {
+  if (!lastPdfUrl) return setStatus("Generate a PDF first.", true);
+  const a = document.createElement("a");
+  a.href = lastPdfUrl; a.download = lastPdfName; a.click();
+};
+
+// ---------------- Init ----------------
+recalc();
+await loadWasm();
+if (wasm) setStatus("Ready.");
+</script>
+</body>
+</html>

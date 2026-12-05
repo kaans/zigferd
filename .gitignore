@@ -2,6 +2,9 @@
 zig-out/
 result
 
+# Build artifact emitted next to the website by `zig build`
+web/zigferd.wasm
+
 # Devenv
 .devenv*
 devenv.local.nix
