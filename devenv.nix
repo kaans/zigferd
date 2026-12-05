@@ -46,7 +46,12 @@
   '';
 
   # https://devenv.sh/git-hooks/
-  # git-hooks.hooks.shellcheck.enable = true;
+  git-hooks.hooks.zigfmt = {
+    enable = true;
+    name = "zig fmt";
+    entry = "zig fmt";
+    files = "\\.zig$";
+  };
 
   # See full reference at https://devenv.sh/reference/options/
 
